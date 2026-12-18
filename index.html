@@ -146,6 +146,7 @@ var CATS = [
 ];
 var IDENT_LABEL = { '正職':'正職', '早晚兼早餐':'早兼、晚兼', '其他':'其他（晚清、點工）' };
 var CFG = null, FILES = {}, RFILES = {}, RID = 0, QCHK = null;
+var EDIT = null;   // 修改申請時：{ id, name }
 
 /* ================= 共用 ================= */
 function $(s, r){ return (r || document).querySelector(s); }
@@ -218,7 +219,7 @@ function addPicked(arr, fileList){
 function drawThumbs(arr, box, onChange){
   box.innerHTML = arr.map(function(x, i){
     var pdf = x.file.type === 'application/pdf';
-    return '<div class="thumb">' + (x.url ? '<img src="' + x.url + '" alt="">' : '<div class="pdf">' + (pdf ? 'PDF' : '圖檔') + '</div>') +
+    return '<div class="thumb">' + (x.url ? '<img src="' + x.url + '" alt="">' : '<div class="pdf">' + (x.old ? '已上傳' : pdf ? 'PDF' : '圖檔') + '</div>') +
       '<span>' + esc(x.file.name) + '</span><button type="button" data-i="' + i + '" title="移除">×</button></div>';
   }).join('');
   $$('button', box).forEach(function(b){
@@ -265,6 +266,8 @@ function prepare(f){
 async function uploadAll(jobs, onProgress){
   var out = [];
   for (var i = 0; i < jobs.length; i++) {
+    // 修改申請時，原本已上傳的附件不用再傳一次
+    if (jobs[i].old) { out.push({ cat: jobs[i].cat, label: jobs[i].label, amt: jobs[i].amt || '', id: jobs[i].old.id }); continue; }
     onProgress('上傳附件 ' + (i + 1) + ' / ' + jobs.length + '…', i / jobs.length);
     var data = await prepare(jobs[i].file);
     var id = await call('uploadFile', data);
@@ -275,8 +278,9 @@ async function uploadAll(jobs, onProgress){
 
 /* ================= 填寫申請 ================= */
 function renderApply(){
+  EDIT = null;
   var v = $('#v-apply');
-  v.innerHTML =
+  v.innerHTML = '<div id="aEditBar"></div>' +
   '<div class="card"><h2>基本資料</h2><div class="grid2">' +
     '<label class="f">店別<select id="aStore"><option value="">請選擇</option>' + CFG.stores.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
     '<label class="f">姓名<input type="text" id="aName" autocomplete="name"></label>' +
@@ -311,7 +315,7 @@ function renderApply(){
   '<div class="card"><h2>確認送出</h2><div class="checks">' +
     '<label><input type="checkbox" id="c1">我確認上傳的單據都是這趟旅遊的費用，電子發票都有附消費明細。</label>' +
     '<label><input type="checkbox" id="c2">我會在送出申請後一週內，把費用收據正本送回人資部。</label>' +
-      '</div><p class="note">送出後由店長、區經理在線上簽核，再送人資、財務、總經理。送出後只接受一次補件。</p>' +
+      '</div><p class="note">送出後由店長、區經理在線上簽核，再送人資、財務、總經理。主管簽核前可以自己修改；簽核後被退回，只接受一次補件。</p>' +
   '<div id="aErr"></div><button type="button" class="primary big" id="aSubmit">送出申請</button><div id="aProg"></div></div>';
 
   uploader('photo', $('#upPhoto'), 'image/*');
@@ -367,7 +371,7 @@ function updateQuota(){
 // 向系統查這個人本期已申請幾次、用了多少（次數、額度控管）
 var QSEQ = 0;
 function checkUsage(){
-  var p = { name: $('#aName').value.trim(), start: $('#aStart').value, from: $('#aFrom').value, ident: identVal() };
+  var p = { name: $('#aName').value.trim(), start: $('#aStart').value, from: $('#aFrom').value, ident: identVal(), excludeId: EDIT ? EDIT.id : '' };
   QCHK = null; showCap();
   var q = calcQuota(p.start, p.from, p.ident);
   if (!p.name || !q || !q.eligible || !p.ident) return;
@@ -459,13 +463,15 @@ async function submitApply(){
   }
   $('#aErr').innerHTML = '';
   var jobs = [];
-  FILES.photo.forEach(function(x){ jobs.push({ cat: 'photo', label: '旅遊照片', file: x.file }); });
+  FILES.photo.forEach(function(x){ jobs.push({ cat: 'photo', label: '旅遊照片', file: x.file, old: x.old }); });
   exps.forEach(function(e){
-    if (FILES[e.key]) FILES[e.key].forEach(function(x){ jobs.push({ cat: e.key, label: e.label, file: x.file }); });
+    if (FILES[e.key]) FILES[e.key].forEach(function(x){ jobs.push({ cat: e.key, label: e.label, file: x.file, old: x.old }); });
     e.items.forEach(function(i){
-      if (i.amount > 0) i.files.forEach(function(x){ jobs.push({ cat: e.key, label: e.label + '_' + i.amount + '元', amt: i.amount, file: x.file }); });
+      if (i.amount > 0) i.files.forEach(function(x){ jobs.push({ cat: e.key, label: e.label + '_' + i.amount + '元', amt: i.amount, file: x.file, old: x.old }); });
     });
   });
+  // 補件的檔案（如果有）原樣保留
+  (EDIT && EDIT.supp || []).forEach(function(a){ jobs.push({ cat: 'supp', label: '補件', old: a }); });
   var btn = $('#aSubmit'); btn.disabled = true;
   var prog = function(text, ratio){ $('#aProg').innerHTML = '<div class="progress">' + esc(text) + '<div class="bar"><i style="width:' + Math.round(ratio * 100) + '%"></i></div></div>'; };
   try {
@@ -473,10 +479,22 @@ async function submitApply(){
     prog('送出申請中…', 1);
     p.expenses = exps.filter(function(e){ return e.amount > 0 || (FILES[e.key] && FILES[e.key].length); })
       .map(function(e){ return { key: e.key, label: e.label, count: e.count, amount: e.amount, amounts: e.amounts, note: e.note }; });
+    if (EDIT) {
+      var u = await call('updateApplication', EDIT.id, EDIT.name, p);
+      $('#v-apply').innerHTML = '<div class="card center"><h2 style="border:none;padding:0">修改完成</h2>' +
+        '<p>申請編號 <b>' + esc(u.id) + '</b> 已更新，目前狀態：' + badge(u.status) + '</p>' +
+        (u.amount != null ? '<p>本次申請金額 <b>' + money(u.amount) + ' 元</b>' + (u.total > u.amount ? '（費用合計 ' + money(u.total) + ' 元，超過本期剩餘額度的部分不補助）' : '') + '</p>' : '') +
+        '<p class="note">主管簽核前都還可以再修改：到「查詢進度／補件」輸入申請編號和姓名。</p>' +
+        '<button type="button" class="primary" id="again">填一張新的申請</button></div>';
+      $('#again').onclick = renderApply;
+      EDIT = null;
+      window.scrollTo(0, 0);
+      return;
+    }
     var r = await call('submitApplication', p);
     $('#v-apply').innerHTML = '<div class="card center"><h2 style="border:none;padding:0">送出成功</h2>' +
       '<p>你的申請編號</p><div style="font-size:30px;font-weight:700;color:var(--accent);letter-spacing:1px">' + esc(r.id) + '</div>' +
-      '<p class="note">請記下這個編號，可以在「查詢進度／補件」用編號和姓名查看簽核進度。<br>目前狀態：' + badge(r.status) + '</p>' +
+      '<p class="note">請記下這個編號，可以在「查詢進度／補件」用編號和姓名查看簽核進度。<br>主管簽核前，發現填錯也可以在那裡按「修改申請」自己修改。<br>目前狀態：' + badge(r.status) + '</p>' +
       (r.amount != null ? '<p>本次申請金額 <b>' + money(r.amount) + ' 元</b>' + (r.total > r.amount ? '（費用合計 ' + money(r.total) + ' 元，超過本期剩餘額度的部分不補助）' : '') + '</p>' : '') +
       (r.receiptDue ? '<div class="box warn" style="text-align:left"><b>請在 ' + roc(r.receiptDue) + ' 前，把費用收據正本送回人資部。</b></div>' : '') +
       '<p>接著請通知店長、區經理上線簽核。</p><button type="button" class="primary" id="again">再填一張</button></div>';
@@ -525,8 +543,13 @@ function showLookup(r, id, name){
   } else if (r.status === '退回補件') {
     html += '<p class="note">已經補件過一次，無法再補件，請洽人資。</p>';
   }
+  if (r.canEdit) {
+    html += '<div class="box info">主管還沒簽核，你可以修改這筆申請（資料、金額、照片和單據都可以改）。</div>' +
+      '<button type="button" class="primary" id="eGo">修改申請</button>';
+  }
   html += '</div>';
   $('#lRes').innerHTML = html;
+  if (r.canEdit) $('#eGo').onclick = function(){ startEdit(r); };
   if (r.canResubmit) {
     uploader('supp', $('#upSupp'), 'image/*,application/pdf');
     $('#sGo').onclick = async function(){
@@ -541,6 +564,54 @@ function showLookup(r, id, name){
       } catch (e) { $('#sProg').innerHTML = ''; $('#sErr').innerHTML = '<div class="errors">' + esc(errMsg(e)) + '</div>'; btn.disabled = false; }
     };
   }
+}
+
+/* ---------- 修改申請：把原本的資料帶回申請表 ---------- */
+function oldItem(a){ return { old: a, file: { name: a.name, type: a.mime || '' }, url: '' }; }
+function startEdit(r){
+  var d = r.edit;
+  renderApply();
+  EDIT = { id: r.id, name: r.name, supp: d.files.filter(function(a){ return a.cat === 'supp'; }) };
+  $('#aEditBar').innerHTML = '<div class="box warn">正在修改申請 <b>' + esc(r.id) + '</b>。改好後按最下面的「儲存修改」；姓名不能修改。' +
+    '　<button type="button" id="eCancel">取消修改</button></div>';
+  $('#eCancel').onclick = function(){ renderApply(); window.scrollTo(0, 0); };
+  $('#aStore').value = d.store; $('#aName').value = r.name; $('#aName').readOnly = true;
+  $('#aStart').value = d.start; $('#aPlace').value = d.place; $('#aFrom').value = d.from; $('#aTo').value = d.to;
+  $('#aEmail').value = d.email || '';
+  var idr = $('input[name=aIdent][value="' + d.ident + '"]'); if (idr) idr.checked = true;
+  // 照片、登機證等沒有金額的附件
+  Object.keys(FILES).forEach(function(cat){
+    var box = cat === 'photo' ? $('#upPhoto') : $('.exp[data-key="' + cat + '"] .up');
+    if (!box) return;
+    d.files.filter(function(a){ return a.cat === cat; }).forEach(function(a){ FILES[cat].push(oldItem(a)); });
+    drawThumbs(FILES[cat], $('.thumbs', box));
+  });
+  // 有金額的項目：一筆金額一列，原本的單據放回對應的那一筆
+  CATS.forEach(function(c){
+    if (!c.amount) return;
+    var e = d.expenses.filter(function(x){ return x.key === c.key; })[0];
+    var row = $('.exp[data-key="' + c.key + '"]'), list = $('.amt-list', row);
+    var amts = e ? (e.amounts && e.amounts.length ? e.amounts : (e.amount > 0 ? [e.amount] : [])) : [];
+    var files = d.files.filter(function(a){ return a.cat === c.key; });
+    amts.forEach(function(n, k){
+      if (k > 0) list.insertAdjacentHTML('beforeend', amtRowHtml());
+      var rows = $$('.amt-row', row), r1 = rows[rows.length - 1];
+      $('.amt', r1).value = n;
+    });
+    var rows = $$('.amt-row', row);
+    files.forEach(function(a){
+      // 先找金額相同、還沒放單據的那一筆；沒有的話放到金額相同的第一筆，再沒有就放第一筆
+      var same = rows.filter(function(x){ return String($('.amt', x).value) === String(a.amt); });
+      var target = same.filter(function(x){ return !RFILES[x.dataset.rid].length; })[0] || same[0] || rows[0];
+      RFILES[target.dataset.rid].push(oldItem(a));
+    });
+    rows.forEach(function(x){ drawThumbs(RFILES[x.dataset.rid], $('.thumbs', x), updateTotal); });
+    if (e && e.note && $('.nt', row)) $('.nt', row).value = e.note;
+  });
+  $('#aSubmit').textContent = '儲存修改';
+  updateQuota(); updateTotal();
+  show('apply');
+  window.scrollTo(0, 0);
 }
 
 /* ================= 主管簽核 ================= */
