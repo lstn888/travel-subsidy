@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>員工自主旅遊補助申請</title>
+<style>
+  :root{--ink:#1f2933;--muted:#5f6b7a;--line:#d5dbe3;--bg:#f6f7f9;--card:#fff;--accent:#1d6f5f;--accent-soft:#e6f2ef;
+        --warn:#a4471c;--warn-soft:#fbefe8;--bad:#b42318;--bad-soft:#fdecea;--info:#1f5fa8;--info-soft:#e8f0fb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:var(--ink);background:var(--bg);line-height:1.65;font-size:16px}
+  header.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .top-in{max-width:900px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .top h1{font-size:18px;margin:0;margin-right:auto}
+  .tabs{display:flex;gap:4px;flex-wrap:wrap}
+  .tabs button{border:none;background:none;padding:6px 12px;border-radius:6px;font-size:15px;color:var(--muted)}
+  .tabs button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  main{max-width:900px;margin:0 auto;padding:18px 16px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin-bottom:16px}
+  .card>h2{margin:0 0 12px;font-size:18px;padding-left:10px;border-left:4px solid var(--accent)}
+  .card>h2 small{font-weight:normal;color:var(--muted);font-size:14px}
+  h4{margin:18px 0 8px;font-size:16px}
+  .note{color:var(--muted);font-size:14px}
+  button{font:inherit;font-size:15px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:7px;cursor:pointer}
+  button:hover{background:var(--bg)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(1.08)}
+  button.danger{color:var(--bad);border-color:#f0b8b2}
+  button:disabled{opacity:.55;cursor:default}
+  button.big{font-size:17px;padding:11px 26px}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 16px}
+  label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+  input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{
+    font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:#fff;width:100%}
+  textarea{min-height:70px;resize:vertical}
+  .radios{display:flex;gap:18px;flex-wrap:wrap;margin-top:4px}
+  .radios label{display:flex;align-items:center;gap:6px;font-size:16px;color:var(--ink)}
+  .box{border-radius:8px;padding:12px 16px;margin-top:14px;font-size:15px}
+  .box.ok{background:var(--accent-soft)} .box.warn{background:var(--warn-soft);color:var(--warn)} .box.bad{background:var(--bad-soft);color:var(--bad)}
+  .box.info{background:var(--info-soft);color:var(--info)}
+  .box .big{font-size:24px;font-weight:700;color:var(--accent)}
+  .exp{border-top:1px solid var(--line);padding:14px 0}
+  .exp:first-child{border-top:none;padding-top:0}
+  .exp-h b{margin-right:8px}
+  .exp-f{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+  .exp-f label{width:120px} .exp-f label.wide{flex:1;min-width:200px}
+  .amts{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);min-width:190px}
+  .amt-row{display:flex;gap:6px;margin-bottom:4px}
+  .amt-row input{width:140px}
+  .amt-row .amt-del{padding:4px 10px;color:var(--muted)}
+  .amt-add{align-self:flex-start;font-size:14px;padding:4px 12px;color:var(--accent);border-style:dashed}
+  .amt-sum b{color:var(--accent)}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+  .thumb{position:relative;width:96px;font-size:11px;color:var(--muted);word-break:break-all}
+  .thumb img,.thumb .pdf{width:96px;height:96px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}
+  .thumb .pdf{display:flex;align-items:center;justify-content:center;background:var(--bg);font-weight:700;color:var(--bad)}
+  .thumb button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;padding:0;border-radius:50%;background:#333;color:#fff;border:none;font-size:15px;line-height:24px}
+  .pick{display:inline-block;border:1px dashed #9aa5b1;border-radius:7px;padding:7px 14px;font-size:14px;cursor:pointer;color:var(--accent);background:#fbfcfd}
+  .total{font-size:17px;margin-top:6px;text-align:right}
+  .total b{font-size:22px;color:var(--accent)}
+  .checks label{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+  .checks input{margin-top:5px}
+  .errors{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:10px 16px;margin:10px 0}
+  .errors ul{margin:4px 0;padding-left:20px}
+  .progress{margin-top:12px} .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+  .center{text-align:center}
+  .badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;white-space:nowrap;background:var(--info-soft);color:var(--info)}
+  .badge.done{background:var(--accent-soft);color:var(--accent)} .badge.ret{background:var(--warn-soft);color:var(--warn)} .badge.rej{background:var(--bad-soft);color:var(--bad)}
+  table.list{width:100%;border-collapse:collapse;font-size:15px}
+  table.list th,table.list td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left}
+  table.list th{color:var(--muted);font-weight:normal;font-size:13px}
+  table.list tbody tr{cursor:pointer} table.list tbody tr:hover{background:var(--bg)}
+  table.kv,table.grid,table.sig{width:100%;border-collapse:collapse;font-size:15px}
+  table.kv th,table.kv td,table.grid th,table.grid td,table.sig th,table.sig td{border:1px solid #bfc7d1;padding:7px 9px}
+  table.kv th{background:#fafbfc;width:18%;font-weight:normal;color:var(--muted);text-align:left;white-space:nowrap}
+  table.grid th,table.sig th{background:#fafbfc;font-weight:normal}
+  table.grid td.n{text-align:right}
+  table.sig td{text-align:center;vertical-align:middle;height:90px;width:20%}
+  table.sig img{max-width:100%;max-height:70px}
+  .sig-meta{font-size:12px;color:var(--muted)}
+  .atts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}
+  .att{width:140px;font-size:12px;color:var(--muted);word-break:break-all}
+  .att .ph{width:140px;height:140px;border:1px solid var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--bg);overflow:hidden}
+  .att img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+  .att a{color:var(--info)}
+  .steps{list-style:none;padding:0;margin:8px 0}
+  .steps li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .steps li .r{width:64px;font-weight:600}
+  .steps li.done .r{color:var(--accent)} .steps li.now .r{color:var(--info)}
+  .padwrap{border:1px solid #9aa5b1;border-radius:8px;background:#fff;position:relative;margin:6px 0}
+  .padwrap canvas{width:100%;height:180px;display:block;touch-action:none;cursor:crosshair}
+  .padwrap .hint{position:absolute;left:12px;top:8px;color:#b0b8c2;font-size:13px;pointer-events:none}
+  .padwrap button{position:absolute;right:8px;top:8px;font-size:13px;padding:3px 10px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  pre.log{white-space:pre-wrap;font-family:inherit;font-size:13px;color:var(--muted);margin:6px 0}
+  #lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}
+  #lb img{max-width:96vw;max-height:94vh}
+  .loading{color:var(--muted);padding:30px;text-align:center}
+  [hidden]{display:none !important}
+  @media (max-width:600px){.card{padding:16px 14px} table.kv th{width:30%} table.list .hide-sm{display:none}}
+  @media print{
+    body{background:#fff;font-size:13px} header.top,.no-print,.toolbar,#lb{display:none !important}
+    main{padding:0;max-width:none} .card{border:none;padding:0}
+    .att .ph{width:110px;height:110px} .att{width:110px}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <h1 id="title">員工自主旅遊補助申請</h1>
+    <nav class="tabs">
+      <button type="button" data-view="apply">填寫申請</button>
+      <button type="button" data-view="lookup">查詢進度／補件</button>
+      <button type="button" data-view="review">主管簽核</button>
+    </nav>
+  </div>
+</header>
+<main>
+  <div id="boot" class="loading">載入中…</div>
+  <section id="v-apply" class="view" hidden></section>
+  <section id="v-lookup" class="view" hidden></section>
+  <section id="v-review" class="view" hidden></section>
+</main>
+<div id="lb"><img alt=""></div>
+
+<script>
+/* ================= 設定 ================= */
+var CATS = [
+  { key:'hotel',    label:'飯店住宿收據或發票', hint:'電子單據請上傳完整畫面或 PDF', count:true, amount:true },
+  { key:'agency',   label:'旅行社代收轉付收據', hint:'需統編、抬頭，並請旅行社在備註欄寫上你的姓名', count:true, amount:true },
+  { key:'train',    label:'車票（火車、高鐵、公車）', hint:'需看得到票價金額', count:true, amount:true },
+  { key:'flight',   label:'機（船）票收據', hint:'需含票價', count:true, amount:true },
+  { key:'boarding', label:'登機（船）證', hint:'搭飛機請附來＋回程登機證', count:false, amount:false },
+  { key:'fuel',     label:'加油發票', hint:'只接受旅遊前一日至旅遊最後一日的發票', count:true, amount:true },
+  { key:'meal',     label:'餐廳餐費', hint:'', count:true, amount:true },
+  { key:'ticket',   label:'景點門票', hint:'114/9/1 起可申請', count:true, amount:true },
+  { key:'other',    label:'其他', hint:'請在說明欄寫明是什麼費用', count:true, amount:true, note:true }
+];
+var IDENT_LABEL = { '正職':'正職', '早晚兼早餐':'早兼、晚兼', '其他':'其他（晚清、點工）' };
+var CFG = null, FILES = {};
+
+/* ================= 共用 ================= */
+function $(s, r){ return (r || document).querySelector(s); }
+function $$(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function money(n){ return (Number(n) || 0).toLocaleString(); }
+function roc(s){ s = String(s || ''); return s.replace(/^(\d{4})/, function(m){ return String(m - 1911); }).replace(/-/g, '/'); }
+function errMsg(e){ return String((e && e.message) || e).replace(/^(Exception|Error|ScriptError):\s*/i, ''); }
+// 這份網頁可以放在兩個地方：
+// 1. Google Apps Script 裡（用 google.script.run 呼叫後端）
+// 2. 獨立網址（例如 GitHub Pages），用 fetch 呼叫下面的 API_URL，不帶 Google 登入資訊，
+//    所以手機同時登入多個 Google 帳號也能正常開啟。
+var API_URL = 'https://script.google.com/macros/s/AKfycbypvwyQaV34FkJ823b6zO2ErHClNnHoe-f1HpvhfvkiAwiukIE38SRDE_clglKJiyixQw/exec';
+var IN_GAS = !!(window.google && google.script && google.script.run);
+function call(fn){
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (!IN_GAS) {
+    return fetch(API_URL, {
+      method: 'POST', credentials: 'omit', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args })
+    }).then(function(r){
+      if (!r.ok) throw new Error('連線失敗（' + r.status + '），請稍後再試');
+      return r.text().then(function(t){
+        try { return JSON.parse(t); } catch (e) { throw new Error('系統暫時無法使用，請稍後再試'); }
+      });
+    }, function(){
+      throw new Error('網路連線失敗，請確認網路後再試');
+    }).then(function(o){
+      if (!o || !o.ok) throw new Error(errMsg(o && o.error));
+      return o.data;
+    });
+  }
+  return new Promise(function(res, rej){
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(function(e){ rej(new Error(errMsg(e))); });
+    r[fn].apply(r, args);
+  });
+}
+function badge(st){
+  var c = st === '已核准' ? 'done' : st === '退回補件' ? 'ret' : st === '不予受理' ? 'rej' : '';
+  return '<span class="badge ' + c + '">' + esc(st) + '</span>';
+}
+function store(k, v){ try { if (v === undefined) return sessionStorage.getItem(k) || ''; if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch(e){ return ''; } }
+function addDays(s, n){ var p = s.split('-'); var d = new Date(Date.UTC(+p[0], p[1]-1, +p[2] + n)); return d.toISOString().slice(0,10); }
+function ymdUTC(y, m, d){ return new Date(Date.UTC(y, m-1, d)).toISOString().slice(0,10); }
+
+function calcQuota(start, trip, ident){
+  if (!start || !trip) return null;
+  var a = start.split('-').map(Number), b = trip.split('-').map(Number);
+  var years = b[0] - a[0];
+  if (b[1] < a[1] || (b[1] === a[1] && b[2] < a[2])) years--;
+  var tiers = CFG.quota.filter(function(q){ return years >= q.min; });
+  if (!tiers.length) return { years: years, eligible: false, first: ymdUTC(a[0]+1, a[1], a[2]) };
+  var q = tiers[tiers.length - 1];
+  return { years: years, eligible: true, amount: ident ? q[ident] : null, times: q.times,
+           from: ymdUTC(a[0]+years, a[1], a[2]), to: ymdUTC(a[0]+years+1, a[1], a[2]-1) };
+}
+
+/* ---------- 上傳元件 ---------- */
+function uploader(cat, el, accept){
+  FILES[cat] = [];
+  el.innerHTML = '<div class="thumbs"></div><label class="pick"><input type="file" multiple accept="' + accept + '" hidden>＋ 選擇檔案／拍照</label>';
+  var input = $('input', el);
+  input.addEventListener('change', function(){
+    Array.prototype.forEach.call(input.files, function(f){
+      var isImg = /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name);
+      if (!isImg && f.type !== 'application/pdf') { alert('只接受照片或 PDF：' + f.name); return; }
+      if (!isImg && f.size > 10 * 1024 * 1024) { alert('PDF 檔太大（上限 10MB）：' + f.name); return; }
+      FILES[cat].push({ file: f, url: /^image\/(jpeg|png|webp|gif)/.test(f.type) ? URL.createObjectURL(f) : '' });
+    });
+    input.value = '';
+    renderThumbs(cat, el);
+    el.dispatchEvent(new Event('filechange', { bubbles: true }));
+  });
+}
+function renderThumbs(cat, el){
+  var box = $('.thumbs', el);
+  box.innerHTML = FILES[cat].map(function(x, i){
+    var pdf = x.file.type === 'application/pdf';
+    return '<div class="thumb">' + (x.url ? '<img src="' + x.url + '" alt="">' : '<div class="pdf">' + (pdf ? 'PDF' : '圖檔') + '</div>') +
+      '<span>' + esc(x.file.name) + '</span><button type="button" data-i="' + i + '" title="移除">×</button></div>';
+  }).join('');
+  $$('button', box).forEach(function(b){
+    b.onclick = function(){ FILES[cat].splice(+b.dataset.i, 1); renderThumbs(cat, el); el.dispatchEvent(new Event('filechange', { bubbles: true })); };
+  });
+}
+function readRaw(f){
+  return new Promise(function(res, rej){
+    var r = new FileReader();
+    r.onload = function(){ res({ name: f.name, mime: f.type || 'image/heic', data: String(r.result).split(',')[1] }); };
+    r.onerror = function(){ rej(new Error('讀取檔案失敗：' + f.name)); };
+    r.readAsDataURL(f);
+  });
+}
+function compress(f){
+  return new Promise(function(res, rej){
+    var img = new Image(), u = URL.createObjectURL(f);
+    img.onload = function(){
+      var max = 1800, w = img.naturalWidth, h = img.naturalHeight, s = Math.min(1, max / Math.max(w, h));
+      w = Math.round(w * s); h = Math.round(h * s);
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(u);
+      res({ name: f.name.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] });
+    };
+    img.onerror = function(){ URL.revokeObjectURL(u); rej(new Error('decode')); };
+    img.src = u;
+  });
+}
+function prepare(f){
+  if (f.type === 'application/pdf') return readRaw(f);
+  return compress(f).catch(function(){ return readRaw(f); });
+}
+async function uploadAll(jobs, onProgress){
+  var out = [];
+  for (var i = 0; i < jobs.length; i++) {
+    onProgress('上傳附件 ' + (i + 1) + ' / ' + jobs.length + '…', i / jobs.length);
+    var data = await prepare(jobs[i].file);
+    var id = await call('uploadFile', data);
+    out.push({ cat: jobs[i].cat, label: jobs[i].label, id: id });
+  }
+  return out;
+}
+
+/* ================= 填寫申請 ================= */
+function renderApply(){
+  var v = $('#v-apply');
+  v.innerHTML =
+  '<div class="card"><h2>基本資料</h2><div class="grid2">' +
+    '<label class="f">店別<select id="aStore"><option value="">請選擇</option>' + CFG.stores.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f">姓名<input type="text" id="aName" autocomplete="name"></label>' +
+    '<label class="f">年資起算日<input type="date" id="aStart"></label>' +
+    '<label class="f">旅遊地點<input type="text" id="aPlace" placeholder="例：花蓮"></label>' +
+    '<label class="f">旅遊開始日<input type="date" id="aFrom"></label>' +
+    '<label class="f">旅遊結束日<input type="date" id="aTo"></label>' +
+  '</div>' +
+  '<div style="margin-top:14px"><span class="note">申請身分</span><div class="radios">' +
+    Object.keys(IDENT_LABEL).map(function(k){ return '<label><input type="radio" name="aIdent" value="' + k + '">' + IDENT_LABEL[k] + '</label>'; }).join('') +
+  '</div></div>' +
+  '<label class="f" style="margin-top:14px">Email（選填：退件或核准時會寄信通知你）<input type="email" id="aEmail"></label>' +
+  '<div id="aQuota"></div></div>' +
+
+  '<div class="card"><h2>旅遊照片 <small>至少 4 張</small></h2>' +
+    '<p class="note">本人需正面入鏡，照片內要有飯店名稱、車站名、旅遊景點等可以辨識的地標。</p><div id="upPhoto"></div></div>' +
+
+  '<div class="card"><h2>費用單據</h2>' +
+    '<p class="note">可申請項目：外地（台南之外）的住宿、交通、餐食、門票。收據抬頭與統編都不要填；三聯式發票請打個人所屬分店統編；手開發票須有統編及抬頭。<b>電子發票請附消費明細，否則不予認列。</b></p>' +
+    '<div id="aExp">' + CATS.map(function(c){
+      return '<div class="exp" data-key="' + c.key + '"><div class="exp-h"><b>' + c.label + '</b>' + (c.hint ? '<span class="note">' + c.hint + '</span>' : '') + '</div>' +
+        '<div class="exp-f">' +
+          (c.count ? '<label class="f">張數<input type="number" min="0" inputmode="numeric" class="cnt"></label>' : '') +
+          (c.amount ? '<div class="amts"><span>金額（元）</span><div class="amt-list">' + amtRowHtml() + '</div>' +
+            '<button type="button" class="amt-add">＋ 再加一筆</button><div class="amt-sum"></div></div>' : '') +
+          (c.note ? '<label class="f wide">說明<input type="text" class="nt" placeholder="例：租車、停車費"></label>' : '') +
+        '</div><div class="up"></div></div>';
+    }).join('') + '</div>' +
+    '<div class="total">以上費用合計：<b id="aTotal">0</b> 元</div></div>' +
+
+  '<div class="card"><h2>確認送出</h2><div class="checks">' +
+    '<label><input type="checkbox" id="c1">我確認上傳的單據都是這趟旅遊的費用，電子發票都有附消費明細。</label>' +
+      '</div><p class="note">送出後由店長、區經理在線上簽核，再送人資、財務、總經理。送出後只接受一次補件。</p>' +
+  '<div id="aErr"></div><button type="button" class="primary big" id="aSubmit">送出申請</button><div id="aProg"></div></div>';
+
+  uploader('photo', $('#upPhoto'), 'image/*');
+  CATS.forEach(function(c){ uploader(c.key, $('.exp[data-key="' + c.key + '"] .up'), 'image/*,application/pdf'); });
+  ['aStart','aFrom','aTo'].forEach(function(id){ $('#' + id).addEventListener('input', updateQuota); });
+  $$('input[name=aIdent]').forEach(function(r){ r.addEventListener('change', updateQuota); });
+  $('#aExp').addEventListener('input', function(ev){
+    // 張數自己填過就不再自動帶入；清空則恢復自動
+    if (ev.target.classList.contains('cnt')) ev.target.dataset.manual = ev.target.value === '' ? '' : '1';
+    updateTotal();
+  });
+  $('#aExp').addEventListener('click', function(ev){
+    var b = ev.target.closest('button'), box = b && b.closest('.amts');
+    if (!box) return;
+    if (b.classList.contains('amt-add')) {
+      $('.amt-list', box).insertAdjacentHTML('beforeend', amtRowHtml());
+      var all = $$('.amt', box); all[all.length - 1].focus();
+    } else if (b.classList.contains('amt-del')) {
+      if ($$('.amt-row', box).length > 1) b.closest('.amt-row').remove();
+      else $('.amt', box).value = '';
+    }
+    updateTotal();
+  });
+  $('#aSubmit').addEventListener('click', submitApply);
+}
+
+function identVal(){ var r = $('input[name=aIdent]:checked'); return r ? r.value : ''; }
+
+function updateQuota(){
+  var box = $('#aQuota'), start = $('#aStart').value, from = $('#aFrom').value, to = $('#aTo').value, ident = identVal();
+  var html = '';
+  var q = calcQuota(start, from, ident);
+  if (q) {
+    if (!q.eligible) html += '<div class="box bad">出遊時年資未滿一年，還沒有旅遊補助（滿一年的日期是 ' + roc(q.first) + '）。</div>';
+    else html += '<div class="box ok">' + (q.amount != null ? '<div class="big">補助額度 ' + money(q.amount) + ' 元</div>' : '<div>選好申請身分後會顯示補助金額</div>') +
+      '出遊時年資滿 <b>' + q.years + ' 年</b>，這個額度適用 ' + roc(q.from) + '～' + roc(q.to) + '，最多可分 <b>' + q.times + ' 次</b>請款（金額合計不超過額度）。</div>';
+  }
+  if (from && to && to < from) html += '<div class="box bad">旅遊結束日早於開始日，請確認日期。</div>';
+  if (to && CFG.today > addDays(to, 20)) html += '<div class="box warn">今天已超過旅遊結束日 20 天（期限 ' + roc(addDays(to, 20)) + '）。依辦法逾期不予受理，仍可送出，由人資判斷。</div>';
+  else if (to) html += '<div class="box info">請在 ' + roc(addDays(to, 20)) + ' 前送出（旅遊結束 20 天內）。</div>';
+  box.innerHTML = html;
+}
+
+// 每個費用項目可以填多筆金額（一張單據一筆），自動加總
+function amtRowHtml(){
+  return '<div class="amt-row"><input type="number" min="0" inputmode="numeric" class="amt" aria-label="金額">' +
+    '<button type="button" class="amt-del" aria-label="刪除這筆" title="刪除這筆">✕</button></div>';
+}
+function readExpenses(){
+  return CATS.map(function(c){
+    var row = $('.exp[data-key="' + c.key + '"]');
+    var cnt = $('.cnt', row), nt = $('.nt', row);
+    var amts = $$('.amt', row).map(function(i){ return Math.round(+i.value || 0); }).filter(function(n){ return n > 0; });
+    return { key: c.key, label: c.label, count: cnt ? (+cnt.value || 0) : 0,
+             amount: amts.reduce(function(s, n){ return s + n; }, 0), amounts: amts, note: nt ? nt.value.trim() : '' };
+  });
+}
+function updateTotal(){
+  var exps = readExpenses();
+  exps.forEach(function(e){
+    var row = $('.exp[data-key="' + e.key + '"]'), sum = $('.amt-sum', row), cnt = $('.cnt', row);
+    if (sum) sum.innerHTML = e.amounts.length > 1 ? '小計 <b>' + money(e.amount) + '</b> 元（' + e.amounts.length + ' 筆）' : '';
+    if (cnt && cnt.dataset.manual !== '1') cnt.value = e.amounts.length || '';
+  });
+  $('#aTotal').textContent = money(exps.reduce(function(s, e){ return s + e.amount; }, 0));
+}
+
+async function submitApply(){
+  var p = { store: $('#aStore').value, name: $('#aName').value.trim(), start: $('#aStart').value, place: $('#aPlace').value.trim(),
+            from: $('#aFrom').value, to: $('#aTo').value, email: $('#aEmail').value.trim(), ident: identVal() };
+  var errs = [];
+  if (!p.store) errs.push('請選擇店別');
+  if (!p.name) errs.push('請填寫姓名');
+  if (!p.start) errs.push('請填寫年資起算日');
+  if (!p.place) errs.push('請填寫旅遊地點');
+  if (!p.from || !p.to) errs.push('請填寫旅遊開始日和結束日');
+  else if (p.to < p.from) errs.push('旅遊結束日早於開始日');
+  if (!p.ident) errs.push('請選擇申請身分');
+  var q = calcQuota(p.start, p.from, p.ident);
+  if (q && !q.eligible) errs.push('出遊時年資未滿一年，還沒有旅遊補助');
+  if (FILES.photo.length < 4) errs.push('旅遊照片至少要 4 張（目前 ' + FILES.photo.length + ' 張）');
+  var exps = readExpenses(), total = 0;
+  exps.forEach(function(e){
+    var c = CATS.filter(function(x){ return x.key === e.key; })[0], n = FILES[e.key].length;
+    total += e.amount;
+    if (e.amount > 0 && !n) errs.push('「' + e.label + '」有填金額，請上傳單據');
+    if (c.amount && n && e.amount <= 0) errs.push('「' + e.label + '」有上傳單據，請填金額');
+    if (c.note && e.amount > 0 && !e.note) errs.push('「其他」請寫明是什麼費用');
+  });
+  if (total <= 0) errs.push('請至少填一項費用金額並上傳單據');
+  if (!$('#c1').checked) errs.push('請勾選「確認送出」的確認事項');
+  if (errs.length) {
+    $('#aErr').innerHTML = '<div class="errors">還有這些要補：<ul>' + errs.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    return;
+  }
+  $('#aErr').innerHTML = '';
+  var jobs = [];
+  FILES.photo.forEach(function(x){ jobs.push({ cat: 'photo', label: '旅遊照片', file: x.file }); });
+  CATS.forEach(function(c){ FILES[c.key].forEach(function(x){ jobs.push({ cat: c.key, label: c.label, file: x.file }); }); });
+  var btn = $('#aSubmit'); btn.disabled = true;
+  var prog = function(text, ratio){ $('#aProg').innerHTML = '<div class="progress">' + esc(text) + '<div class="bar"><i style="width:' + Math.round(ratio * 100) + '%"></i></div></div>'; };
+  try {
+    p.files = await uploadAll(jobs, prog);
+    prog('送出申請中…', 1);
+    p.expenses = exps.filter(function(e){ return e.amount > 0 || e.count > 0 || FILES[e.key].length; });
+    var r = await call('submitApplication', p);
+    $('#v-apply').innerHTML = '<div class="card center"><h2 style="border:none;padding:0">送出成功</h2>' +
+      '<p>你的申請編號</p><div style="font-size:30px;font-weight:700;color:var(--accent);letter-spacing:1px">' + esc(r.id) + '</div>' +
+      '<p class="note">請記下這個編號，可以在「查詢進度／補件」用編號和姓名查看簽核進度。<br>目前狀態：' + badge(r.status) + '</p>' +
+      '<p>接著請通知店長、區經理上線簽核。</p><button type="button" class="primary" id="again">再填一張</button></div>';
+    $('#again').onclick = renderApply;
+    window.scrollTo(0, 0);
+  } catch (e) {
+    $('#aProg').innerHTML = '';
+    $('#aErr').innerHTML = '<div class="errors">送出失敗：' + esc(errMsg(e)) + '<br>請確認網路後再按一次送出。</div>';
+    btn.disabled = false;
+  }
+}
+
+/* ================= 查詢進度／補件 ================= */
+function renderLookup(){
+  var v = $('#v-lookup');
+  if (v.dataset.ready) return;
+  v.dataset.ready = '1';
+  v.innerHTML = '<div class="card"><h2>查詢申請進度</h2><div class="grid2">' +
+    '<label class="f">申請編號<input type="text" id="lId" placeholder="例：T20261217-001"></label>' +
+    '<label class="f">姓名<input type="text" id="lName"></label></div>' +
+    '<div style="margin-top:14px"><button type="button" class="primary" id="lGo">查詢</button></div><div id="lErr"></div></div><div id="lRes"></div>';
+  $('#lGo').onclick = doLookup;
+}
+async function doLookup(){
+  var id = $('#lId').value.trim(), name = $('#lName').value.trim();
+  if (!id || !name) { $('#lErr').innerHTML = '<div class="errors">請輸入申請編號和姓名</div>'; return; }
+  $('#lErr').innerHTML = ''; $('#lRes').innerHTML = '<div class="loading">查詢中…</div>';
+  try { showLookup(await call('lookup', id, name), id, name); }
+  catch (e) { $('#lRes').innerHTML = ''; $('#lErr').innerHTML = '<div class="errors">' + esc(errMsg(e)) + '</div>'; }
+}
+function showLookup(r, id, name){
+  var nowRole = (r.status.match(/^待(.+?)(簽核|審核)$/) || [])[1];
+  var html = '<div class="card"><h2>' + esc(r.id) + '　' + badge(r.status) + '</h2>' +
+    '<p>' + esc(r.store) + '　' + esc(r.name) + '　' + esc(r.place) + '　' + roc(r.from) + '～' + roc(r.to) + '<br>' +
+    '費用合計 ' + money(r.total) + ' 元，補助額度 ' + money(r.quota) + ' 元' + (r.paid !== '' ? '，<b>核發 ' + money(r.paid) + ' 元</b>' : '') + '</p>' +
+    '<ul class="steps">' + r.stages.map(function(s){
+      var cls = s.signer ? 'done' : (s.role === nowRole ? 'now' : '');
+      return '<li class="' + cls + '"><span class="r">' + esc(s.role) + '</span><span>' +
+        (s.signer ? '✓ ' + esc(s.signer) + '　' + esc(roc(s.time)) :
+          s.skip ? '免簽' : s.role === nowRole ? '等待簽核中' : s.optional ? '非必要' : '—') + '</span></li>';
+    }).join('') + '</ul>';
+  if (r.reason) html += '<div class="box ' + (r.status === '不予受理' ? 'bad' : 'warn') + '"><b>' + esc(r.status) + '原因：</b>' + esc(r.reason) + '</div>';
+  if (r.canResubmit) {
+    html += '<h4>補件（只能補一次）</h4><label class="f">補件說明<textarea id="sNote" placeholder="說明補了什麼"></textarea></label>' +
+      '<div style="margin-top:10px" id="upSupp"></div><div id="sErr"></div><button type="button" class="primary" id="sGo">送出補件</button><div id="sProg"></div>';
+  } else if (r.status === '退回補件') {
+    html += '<p class="note">已經補件過一次，無法再補件，請洽人資。</p>';
+  }
+  html += '</div>';
+  $('#lRes').innerHTML = html;
+  if (r.canResubmit) {
+    uploader('supp', $('#upSupp'), 'image/*,application/pdf');
+    $('#sGo').onclick = async function(){
+      var note = $('#sNote').value.trim();
+      if (!note && !FILES.supp.length) { $('#sErr').innerHTML = '<div class="errors">請填寫補件說明或上傳檔案</div>'; return; }
+      var btn = this; btn.disabled = true;
+      var prog = function(t, ratio){ $('#sProg').innerHTML = '<div class="progress">' + esc(t) + '<div class="bar"><i style="width:' + Math.round(ratio * 100) + '%"></i></div></div>'; };
+      try {
+        var ups = await uploadAll(FILES.supp.map(function(x){ return { cat: 'supp', label: '補件', file: x.file }; }), prog);
+        prog('送出中…', 1);
+        showLookup(await call('resubmit', id, name, note, ups), id, name);
+      } catch (e) { $('#sProg').innerHTML = ''; $('#sErr').innerHTML = '<div class="errors">' + esc(errMsg(e)) + '</div>'; btn.disabled = false; }
+    };
+  }
+}
+
+/* ================= 主管簽核 ================= */
+var R = { token: '', me: null, list: [], tab: 'todo', filter: '', q: '' };
+
+function renderReview(){
+  R.token = store('tok');
+  if (!R.token) return renderLogin();
+  loadList();
+}
+function renderLogin(msg){
+  $('#v-review').innerHTML = '<div class="card" style="max-width:420px;margin:20px auto"><h2>主管登入</h2>' +
+    '<label class="f">姓名<input type="text" id="rName" autocomplete="username"></label>' +
+    '<label class="f" style="margin-top:10px">密碼<input type="password" id="rPw" autocomplete="current-password"></label>' + '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px;color:var(--muted)"><input type="checkbox" id="rShow">顯示密碼</label>' +
+    '<div id="rErr">' + (msg ? '<div class="errors">' + esc(msg) + '</div>' : '') + '</div>' +
+    '<div style="margin-top:14px"><button type="button" class="primary" id="rGo">登入</button></div>' +
+    '<p class="note">帳號密碼由人資設定。忘記密碼請洽人資。</p></div>';
+  var go = async function(){
+    var b = $('#rGo'); b.disabled = true;
+    try {
+      var r = await call('login', $('#rName').value.trim(), $('#rPw').value);
+      store('tok', r.token); R.token = r.token; loadList();
+    } catch (e) { $('#rErr').innerHTML = '<div class="errors">' + esc(errMsg(e)) + '</div>'; b.disabled = false; }
+  };
+  $('#rGo').onclick = go;
+  $('#rPw').addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); }); $('#rShow').onchange = function(){ $('#rPw').type = this.checked ? 'text' : 'password'; };
+}
+function logout(msg){ store('tok', null); R.token = ''; renderLogin(msg); }
+function handleAuth(e){
+  var m = errMsg(e);
+  if (/登入已逾時/.test(m)) { logout(m); return true; }
+  return false;
+}
+async function loadList(){
+  $('#v-review').innerHTML = '<div class="loading">載入中…</div>';
+  try {
+    var r = await call('listForReviewer', R.token);
+    R.me = r.me; R.list = r.list; renderList();
+  } catch (e) { if (!handleAuth(e)) $('#v-review').innerHTML = '<div class="errors">' + esc(errMsg(e)) + '</div>'; }
+}
+function roleText(me){
+  var t = [];
+  if (me.mgr.length) t.push('店長：' + me.mgr.join('、'));
+  if (me.area.length) t.push('區經理：' + me.area.join('、'));
+  if (me.hq.length) t.push(me.hq.join('、'));
+  return t.join('；') || '尚未指定簽核權限';
+}
+function renderList(){
+  var todo = R.list.filter(function(x){ return x.canAct; });
+  var rows = R.tab === 'todo' ? todo : R.list.filter(function(x){
+    return (!R.filter || x.status === R.filter) && (!R.q || (x.id + x.name + x.store).indexOf(R.q) >= 0);
+  });
+  var statuses = ['待店長簽核','待區經理簽核','待人資審核','待財務審核','待總經理簽核','退回補件','已核准','不予受理'];
+  $('#v-review').innerHTML =
+    '<div class="toolbar"><div style="margin-right:auto"><b>' + esc(R.me.name) + '</b>　<span class="note">' + esc(roleText(R.me)) + '</span></div>' +
+    '<button type="button" id="rRefresh">重新整理</button><button type="button" id="rOut">登出</button></div>' +
+    '<div class="card"><div class="row" style="margin-bottom:10px">' +
+      '<div class="tabs"><button type="button" data-t="todo" class="' + (R.tab === 'todo' ? 'on' : '') + '">待我簽核（' + todo.length + '）</button>' +
+      '<button type="button" data-t="all" class="' + (R.tab === 'all' ? 'on' : '') + '">全部申請（' + R.list.length + '）</button></div>' +
+      (R.tab === 'all' ? '<select id="rFilter" style="width:auto"><option value="">全部狀態</option>' + statuses.map(function(s){ return '<option' + (s === R.filter ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
+        '<input type="text" id="rQ" placeholder="搜尋編號、姓名、店別" style="width:200px" value="' + esc(R.q) + '">' : '') +
+    '</div>' +
+    (rows.length ? '<table class="list"><thead><tr><th>申請編號</th><th class="hide-sm">送出時間</th><th>店別</th><th>姓名</th><th class="hide-sm">旅遊期間</th><th>合計</th><th>狀態</th></tr></thead><tbody>' +
+      rows.map(function(x){
+        return '<tr data-id="' + esc(x.id) + '"><td>' + esc(x.id) + '</td><td class="hide-sm">' + esc(roc(x.time)) + '</td><td>' + esc(x.store) + '</td><td>' + esc(x.name) + '</td>' +
+          '<td class="hide-sm">' + roc(x.from) + '～' + roc(x.to) + '</td><td>' + money(x.total) + '</td><td>' + badge(x.status) + (x.overdue ? ' <span class="badge rej">逾期</span>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table>'
+      : '<p class="note center" style="padding:20px">' + (R.tab === 'todo' ? '目前沒有需要你簽核的申請。' : '沒有符合的申請。') + '</p>') +
+    '</div>';
+  $('#rRefresh').onclick = loadList;
+  $('#rOut').onclick = function(){ logout(); };
+  $$('[data-t]').forEach(function(b){ b.onclick = function(){ R.tab = b.dataset.t; renderList(); }; });
+  if ($('#rFilter')) $('#rFilter').onchange = function(){ R.filter = this.value; renderList(); };
+  if ($('#rQ')) $('#rQ').onchange = function(){ R.q = this.value.trim(); renderList(); };
+  $$('tbody tr[data-id]').forEach(function(tr){ tr.onclick = function(){ openDetail(tr.dataset.id); }; });
+}
+
+async function openDetail(id){
+  $('#v-review').innerHTML = '<div class="loading">載入申請內容…</div>';
+  window.scrollTo(0, 0);
+  try { renderDetail(await call('getDetail', R.token, id)); }
+  catch (e) { if (!handleAuth(e)) $('#v-review').innerHTML = '<div class="errors">' + esc(errMsg(e)) + '</div><button type="button" onclick="renderList()">← 回清單</button>'; }
+}
+
+function renderDetail(d){
+  var r = d.rec, id = r['申請編號'];
+  var priorSum = d.prior.reduce(function(s, p){ return s + (Number(p.paid !== '' ? p.paid : p.total) || 0); }, 0);
+  var remain = Math.max(0, (Number(r['補助額度']) || 0) - priorSum);
+  var kv = function(k, v){ return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; };
+  var groups = [{ cat: 'photo', label: '旅遊照片' }].concat(CATS.map(function(c){ return { cat: c.key, label: c.label }; }), [{ cat: 'supp', label: '補件' }]);
+  var html =
+    '<div class="toolbar"><button type="button" id="dBack">← 回清單</button><button type="button" id="dPrint">列印</button></div>' +
+    '<div class="card"><h3 class="center" style="margin:0 0 4px">員工自主旅遊補助申請單</h3>' +
+    '<p class="center note" style="margin:0 0 12px">申請編號 ' + esc(id) + '　' + badge(r['狀態']) + (r['逾期'] ? ' <span class="badge rej">送出時已逾 20 天</span>' : '') + '</p>' +
+    '<table class="kv">' +
+      kv('店別／姓名', esc(r['店別']) + '　' + esc(r['姓名'])) +
+      kv('送出時間', esc(roc(r['送出時間']))) +
+      kv('年資起算日', esc(roc(r['年資起算日'])) + '（出遊時滿 ' + esc(r['年資']) + ' 年）') +
+      kv('旅遊地點', esc(r['旅遊地點'])) +
+      kv('旅遊期間', roc(r['旅遊開始']) + '～' + roc(r['旅遊結束'])) +
+      kv('申請身分', esc(IDENT_LABEL[r['申請身分']] || r['申請身分'])) +
+      kv('補助額度', '<b>' + money(r['補助額度']) + ' 元</b>，本期 ' + esc(d.period.split(' ～ ').map(roc).join('～')) + '，請款次數上限 ' + esc(r['請款次數上限']) + ' 次') +
+      kv('本期其他申請', d.prior.length ? d.prior.map(function(p){ return esc(p.id) + ' ' + badge(p.status) + ' ' + money(p.paid !== '' ? p.paid : p.total) + ' 元'; }).join('<br>') +
+         '<br>剩餘額度約 <b>' + money(remain) + ' 元</b>' + (d.prior.length >= Number(r['請款次數上限']) ? '　<span class="badge rej">已達請款次數上限</span>' : '') : '無') +
+      (r['Email'] ? kv('Email', esc(r['Email'])) : '') +
+    '</table>' +
+    '<h4>費用明細</h4><table class="grid"><thead><tr><th>項目</th><th>張數</th><th>金額</th><th>說明</th></tr></thead><tbody>' +
+      d.expenses.map(function(e){ return '<tr><td>' + esc(e.label) + '</td><td class="n">' + (e.count || '') + '</td><td class="n">' + (e.amount ? money(e.amount) : '') +
+        (e.amounts && e.amounts.length > 1 ? '<br><span class="sig-meta">' + e.amounts.map(money).join(' + ') + '</span>' : '') + '</td><td>' + esc(e.note) + '</td></tr>'; }).join('') +
+      '<tr><th>合計</th><td></td><td class="n"><b>' + money(r['費用合計']) + '</b></td><td></td></tr></tbody></table>' +
+    '<h4>附件 <span class="note">（點照片可放大）</span></h4>' +
+    groups.map(function(g){
+      var fs = d.files.filter(function(f){ return f.cat === g.cat; });
+      if (!fs.length) return '';
+      return '<div class="note" style="margin-top:8px">' + esc(g.label) + '（' + fs.length + '）</div><div class="atts">' +
+        fs.map(function(f){ return '<div class="att"><div class="ph" data-fid="' + esc(f.id) + '" data-mime="' + esc(f.mime) + '" data-name="' + esc(f.name) + '">載入中…</div>' + esc(f.name) + '</div>'; }).join('') + '</div>';
+    }).join('') +
+    (r['補件說明'] ? '<div class="box info"><b>補件說明：</b>' + esc(r['補件說明']) + '</div>' : '') +
+    (r['退件原因'] && (r['狀態'] === '退回補件' || r['狀態'] === '不予受理' || r['補件次數'] > 0) ? '<div class="box warn"><b>' + (r['狀態'] === '不予受理' ? '不予受理' : '退件') + '原因：</b>' + esc(r['退件原因']) + '</div>' : '') +
+    '<h4>簽核</h4><table class="sig"><tr>' + d.stages.map(function(s){
+      var tag = s.skip ? '免簽' : s.optional ? '非必要' : (s.role === '店長' || s.role === '區經理') ? '必簽' : '';
+      return '<th>' + s.role + (tag ? '<br><small class="note">' + tag + '</small>' : '') + '</th>'; }).join('') + '</tr><tr>' +
+      d.stages.map(function(s){ return '<td>' + (s.sig ? '<div class="sigimg" data-fid="' + esc(s.sig) + '">…</div>' :
+        s.skip ? '<span class="note">免簽</span>' : (d.stage === s.role ? '<span class="badge">' + (d.optional ? '可補簽' : '待簽') + '</span>' : '')) + '</td>'; }).join('') + '</tr><tr>' +
+      d.stages.map(function(s){ return '<td class="sig-meta">' + (s.signer ? esc(s.signer) + '<br>' + esc(roc(s.time)) : '') + (s.amount && s.money !== '' ? '<br>核發 <b>' + money(s.money) + '</b> 元' : '') + '</td>'; }).join('') +
+    '</tr></table>';
+
+  if (d.canAct) {
+    var pref = d.stage === '人資' ? Math.min(Number(r['費用合計']) || 0, remain) : (d.stage === '財務' ? r['人資核發金額'] : '');
+    html += '<div class="card no-print" style="border-color:var(--accent);margin-top:18px">' +
+      (d.optional ? '<h2>' + esc(d.stage) + '補簽（非必要）</h2><p class="note">這筆申請已經核准，簽名只做紀錄，簽不簽都不影響核准。</p>'
+                  : '<h2>輪到你簽核（' + esc(d.stage) + '）</h2>') +
+      (d.stageAmount ? '<label class="f" style="max-width:240px">核發金額（元）<input type="number" min="0" id="dAmt" value="' + esc(pref) + '"></label>' +
+        (d.stage === '人資' ? '<p class="note">預設為「費用合計」和「剩餘額度」中較低的金額，請依單據審核調整（例如扣除紀念品、伴手禮、個人衣物）。</p>' : '') : '') +
+      '<div class="note" style="margin-top:8px">請在下方框內用手指或滑鼠簽名</div>' +
+      '<div class="padwrap"><span class="hint">簽名區</span><canvas id="pad"></canvas><button type="button" id="padClear">清除重簽</button></div>' +
+      '<div id="dErr"></div><button type="button" class="primary big" id="dSign">簽名並送出</button>' +
+      (d.optional ? '</div>' :
+      '<h4 style="margin-top:24px">不通過</h4><label class="f">原因<textarea id="dReason" placeholder="例：缺少登機證、發票沒有附明細"></textarea></label>' +
+      '<div class="row" style="margin-top:10px">' + (d.canReturn ? '<button type="button" id="dRet">退回補件</button>' : '') + '<button type="button" class="danger" id="dRej">不予受理</button></div>' +
+      '<p class="note">' + (d.canReturn ? '退回補件：申請人可以補件一次（補件期限為通知日起 10 天），補完會回到你這一關。' : '這筆已補件過一次，不能再退回補件。') + '</p></div>');
+  }
+  html += '<details style="margin-top:14px"><summary class="note">處理歷程</summary><pre class="log">' + esc(r['歷程']) + '</pre></details></div>';
+  $('#v-review').innerHTML = html;
+
+  $('#dBack').onclick = function(){ loadList(); };
+  $('#dPrint').onclick = function(){ window.print(); };
+  loadFiles(id);
+  if (d.canAct) {
+    var pad = makePad($('#pad'));
+    $('#padClear').onclick = pad.clear;
+    var act = async function(btn, fn){
+      $$('#v-review button').forEach(function(b){ b.disabled = true; });
+      $('#dErr').innerHTML = '';
+      try { await fn(); loadList(); }
+      catch (e) { if (!handleAuth(e)) { $('#dErr').innerHTML = '<div class="errors">' + esc(errMsg(e)) + '</div>'; $$('#v-review button').forEach(function(b){ b.disabled = false; }); } }
+    };
+    $('#dSign').onclick = function(){
+      if (pad.isEmpty()) { $('#dErr').innerHTML = '<div class="errors">請先在簽名區簽名</div>'; return; }
+      var amt = $('#dAmt') ? $('#dAmt').value : '';
+      if ($('#dAmt') && amt === '') { $('#dErr').innerHTML = '<div class="errors">請填寫核發金額</div>'; return; }
+      act(this, function(){ return call('sign', R.token, id, { signature: pad.toDataURL(), amount: amt }); });
+    };
+    var reject = function(final){
+      var reason = $('#dReason').value.trim();
+      if (!reason) { $('#dErr').innerHTML = '<div class="errors">請填寫原因</div>'; $('#dReason').focus(); return; }
+      if (!confirm(final ? '確定「不予受理」？這筆申請會直接結案。' : '確定退回補件？')) return;
+      act(null, function(){ return call('returnApp', R.token, id, reason, final); });
+    };
+    if ($('#dRet')) $('#dRet').onclick = function(){ reject(false); };
+    if ($('#dRej')) $('#dRej').onclick = function(){ reject(true); };
+  }
+}
+
+function loadFiles(id){
+  var items = $$('#v-review [data-fid]'), i = 0;
+  var next = function(){
+    if (i >= items.length) return;
+    var el = items[i++];
+    call('getFileData', R.token, id, el.dataset.fid).then(function(f){
+      var src = 'data:' + f.mime + ';base64,' + f.data;
+      if (/^image\//.test(f.mime)) {
+        el.innerHTML = '<img alt="" src="' + src + '">';
+        if (el.classList.contains('ph')) $('img', el).onclick = function(){ $('#lb img').src = src; $('#lb').style.display = 'flex'; };
+      } else {
+        var bin = atob(f.data), arr = new Uint8Array(bin.length);
+        for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+        var url = URL.createObjectURL(new Blob([arr], { type: f.mime }));
+        el.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener" download="' + esc(el.dataset.name || 'file.pdf') + '">📄 開啟 PDF</a>';
+      }
+    }).catch(function(){ el.textContent = '無法載入'; }).then(next);
+  };
+  for (var c = 0; c < 3; c++) next();
+}
+
+function makePad(canvas){
+  var ctx = canvas.getContext('2d'), drawing = false, empty = true, last = null;
+  var r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+  ctx.scale(dpr, dpr); ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+  var pos = function(e){ var b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  canvas.addEventListener('pointerdown', function(e){ drawing = true; last = pos(e); canvas.setPointerCapture(e.pointerId); e.preventDefault(); });
+  canvas.addEventListener('pointermove', function(e){
+    if (!drawing) return;
+    var p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; empty = false;
+    var h = canvas.parentNode.querySelector('.hint'); if (h) h.style.display = 'none';
+  });
+  var stop = function(){ drawing = false; };
+  canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', stop);
+  return {
+    clear: function(){ ctx.clearRect(0, 0, canvas.width, canvas.height); empty = true; var h = canvas.parentNode.querySelector('.hint'); if (h) h.style.display = ''; },
+    isEmpty: function(){ return empty; },
+    toDataURL: function(){ return canvas.toDataURL('image/png'); }
+  };
+}
+
+/* ================= 頁面切換與啟動 ================= */
+function show(view){
+  if (['apply','lookup','review'].indexOf(view) < 0) view = 'apply';
+  $$('.view').forEach(function(v){ v.hidden = v.id !== 'v-' + view; });
+  $$('.top .tabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.view === view); });
+  if (view === 'lookup') renderLookup();
+  if (view === 'review') renderReview();
+}
+$$('.top .tabs button').forEach(function(b){ b.onclick = function(){ show(b.dataset.view); }; });
+$('#lb').onclick = function(){ this.style.display = 'none'; };
+
+call('getConfig').then(function(c){
+  CFG = c;
+  document.title = c.title; $('#title').textContent = c.title;
+  $('#boot').hidden = true;
+  renderApply();
+  if (IN_GAS) google.script.url.getLocation(function(loc){ show((loc.parameter && loc.parameter.page) || 'apply'); });
+  else show(new URLSearchParams(location.search).get('page') || 'apply');
+}).catch(function(e){
+  $('#boot').innerHTML = '載入失敗：' + esc(errMsg(e));
+});
+</script>
+</body>
+</html>
