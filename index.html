@@ -45,10 +45,14 @@
   .exp-h b{margin-right:8px}
   .exp-f{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
   .exp-f label{width:120px} .exp-f label.wide{flex:1;min-width:200px}
-  .amts{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);min-width:190px}
-  .amt-row{display:flex;gap:6px;margin-bottom:4px}
-  .amt-row input{width:140px}
-  .amt-row .amt-del{padding:4px 10px;color:var(--muted)}
+  .amts{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);flex:1;min-width:240px}
+  .amt-row{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fbfcfd}
+  .amt-row input.amt{width:140px}
+  .amt-row .amt-del{padding:4px 10px;color:var(--muted);margin-left:auto}
+  .amt-row .pick{padding:6px 12px}
+  .amt-row .thumbs{width:100%;margin:2px 0 0}
+  .amt-row .thumbs:empty{display:none}
+  .amt-row.miss{border-color:var(--bad)}
   .amt-add{align-self:flex-start;font-size:14px;padding:4px 12px;color:var(--accent);border-style:dashed}
   .amt-sum b{color:var(--accent)}
   .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
@@ -141,7 +145,7 @@ var CATS = [
   { key:'other',    label:'其他', hint:'請在說明欄寫明是什麼費用', count:true, amount:true, note:true }
 ];
 var IDENT_LABEL = { '正職':'正職', '早晚兼早餐':'早兼、晚兼', '其他':'其他（晚清、點工）' };
-var CFG = null, FILES = {};
+var CFG = null, FILES = {}, RFILES = {}, RID = 0, QCHK = null;
 
 /* ================= 共用 ================= */
 function $(s, r){ return (r || document).querySelector(s); }
@@ -201,31 +205,34 @@ function calcQuota(start, trip, ident){
 }
 
 /* ---------- 上傳元件 ---------- */
-function uploader(cat, el, accept){
-  FILES[cat] = [];
-  el.innerHTML = '<div class="thumbs"></div><label class="pick"><input type="file" multiple accept="' + accept + '" hidden>＋ 選擇檔案／拍照</label>';
-  var input = $('input', el);
-  input.addEventListener('change', function(){
-    Array.prototype.forEach.call(input.files, function(f){
-      var isImg = /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name);
-      if (!isImg && f.type !== 'application/pdf') { alert('只接受照片或 PDF：' + f.name); return; }
-      if (!isImg && f.size > 10 * 1024 * 1024) { alert('PDF 檔太大（上限 10MB）：' + f.name); return; }
-      FILES[cat].push({ file: f, url: /^image\/(jpeg|png|webp|gif)/.test(f.type) ? URL.createObjectURL(f) : '' });
-    });
-    input.value = '';
-    renderThumbs(cat, el);
-    el.dispatchEvent(new Event('filechange', { bubbles: true }));
+// 把選到的檔案加進 arr（只收照片和 PDF）
+function addPicked(arr, fileList){
+  Array.prototype.forEach.call(fileList, function(f){
+    var isImg = /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name);
+    if (!isImg && f.type !== 'application/pdf') { alert('只接受照片或 PDF：' + f.name); return; }
+    if (!isImg && f.size > 10 * 1024 * 1024) { alert('PDF 檔太大（上限 10MB）：' + f.name); return; }
+    arr.push({ file: f, url: /^image\/(jpeg|png|webp|gif)/.test(f.type) ? URL.createObjectURL(f) : '' });
   });
 }
-function renderThumbs(cat, el){
-  var box = $('.thumbs', el);
-  box.innerHTML = FILES[cat].map(function(x, i){
+// 在 box 裡畫出 arr 的縮圖，按 × 移除
+function drawThumbs(arr, box, onChange){
+  box.innerHTML = arr.map(function(x, i){
     var pdf = x.file.type === 'application/pdf';
     return '<div class="thumb">' + (x.url ? '<img src="' + x.url + '" alt="">' : '<div class="pdf">' + (pdf ? 'PDF' : '圖檔') + '</div>') +
       '<span>' + esc(x.file.name) + '</span><button type="button" data-i="' + i + '" title="移除">×</button></div>';
   }).join('');
   $$('button', box).forEach(function(b){
-    b.onclick = function(){ FILES[cat].splice(+b.dataset.i, 1); renderThumbs(cat, el); el.dispatchEvent(new Event('filechange', { bubbles: true })); };
+    b.onclick = function(ev){ ev.stopPropagation(); arr.splice(+b.dataset.i, 1); drawThumbs(arr, box, onChange); if (onChange) onChange(); };
+  });
+}
+function uploader(cat, el, accept){
+  FILES[cat] = [];
+  el.innerHTML = '<div class="thumbs"></div><label class="pick"><input type="file" multiple accept="' + accept + '" hidden>＋ 選擇檔案／拍照</label>';
+  var input = $('input', el);
+  input.addEventListener('change', function(){
+    addPicked(FILES[cat], input.files);
+    input.value = '';
+    drawThumbs(FILES[cat], $('.thumbs', el));
   });
 }
 function readRaw(f){
@@ -261,7 +268,7 @@ async function uploadAll(jobs, onProgress){
     onProgress('上傳附件 ' + (i + 1) + ' / ' + jobs.length + '…', i / jobs.length);
     var data = await prepare(jobs[i].file);
     var id = await call('uploadFile', data);
-    out.push({ cat: jobs[i].cat, label: jobs[i].label, id: id });
+    out.push({ cat: jobs[i].cat, label: jobs[i].label, amt: jobs[i].amt || '', id: id });
   }
   return out;
 }
@@ -289,29 +296,37 @@ function renderApply(){
 
   '<div class="card"><h2>費用單據</h2>' +
     '<p class="note">可申請項目：外地（台南之外）的住宿、交通、餐食、門票。收據抬頭與統編都不要填；三聯式發票請打個人所屬分店統編；手開發票須有統編及抬頭。<b>電子發票請附消費明細，否則不予認列。</b></p>' +
+    '<p class="note">每一張單據填一筆金額，並在金額旁按「📎 附單據」拍照或上傳那張單據。</p>' +
+    '<div class="box warn"><b>提醒：費用收據正本請在送出申請後一週內（' + (CFG.receiptDays || 7) + ' 天內）送回人資部。</b></div>' +
     '<div id="aExp">' + CATS.map(function(c){
       return '<div class="exp" data-key="' + c.key + '"><div class="exp-h"><b>' + c.label + '</b>' + (c.hint ? '<span class="note">' + c.hint + '</span>' : '') + '</div>' +
         '<div class="exp-f">' +
-          (c.count ? '<label class="f">張數<input type="number" min="0" inputmode="numeric" class="cnt"></label>' : '') +
-          (c.amount ? '<div class="amts"><span>金額（元）</span><div class="amt-list">' + amtRowHtml() + '</div>' +
+          (c.amount ? '<div class="amts"><span>金額（元）和單據</span><div class="amt-list">' + amtRowHtml() + '</div>' +
             '<button type="button" class="amt-add">＋ 再加一筆</button><div class="amt-sum"></div></div>' : '') +
           (c.note ? '<label class="f wide">說明<input type="text" class="nt" placeholder="例：租車、停車費"></label>' : '') +
-        '</div><div class="up"></div></div>';
+        '</div>' + (c.amount ? '' : '<div class="up"></div>') + '</div>';
     }).join('') + '</div>' +
-    '<div class="total">以上費用合計：<b id="aTotal">0</b> 元</div></div>' +
+    '<div class="total">以上費用合計：<b id="aTotal">0</b> 元</div><div id="aCap"></div></div>' +
 
   '<div class="card"><h2>確認送出</h2><div class="checks">' +
     '<label><input type="checkbox" id="c1">我確認上傳的單據都是這趟旅遊的費用，電子發票都有附消費明細。</label>' +
+    '<label><input type="checkbox" id="c2">我會在送出申請後一週內，把費用收據正本送回人資部。</label>' +
       '</div><p class="note">送出後由店長、區經理在線上簽核，再送人資、財務、總經理。送出後只接受一次補件。</p>' +
   '<div id="aErr"></div><button type="button" class="primary big" id="aSubmit">送出申請</button><div id="aProg"></div></div>';
 
   uploader('photo', $('#upPhoto'), 'image/*');
-  CATS.forEach(function(c){ uploader(c.key, $('.exp[data-key="' + c.key + '"] .up'), 'image/*,application/pdf'); });
+  CATS.forEach(function(c){ if (!c.amount) uploader(c.key, $('.exp[data-key="' + c.key + '"] .up'), 'image/*,application/pdf'); });
   ['aStart','aFrom','aTo'].forEach(function(id){ $('#' + id).addEventListener('input', updateQuota); });
+  $('#aName').addEventListener('change', updateQuota);
   $$('input[name=aIdent]').forEach(function(r){ r.addEventListener('change', updateQuota); });
-  $('#aExp').addEventListener('input', function(ev){
-    // 張數自己填過就不再自動帶入；清空則恢復自動
-    if (ev.target.classList.contains('cnt')) ev.target.dataset.manual = ev.target.value === '' ? '' : '1';
+  $('#aExp').addEventListener('input', updateTotal);
+  // 金額旁的「附單據」：檔案記在那一筆金額底下
+  $('#aExp').addEventListener('change', function(ev){
+    if (!ev.target.classList.contains('rf')) return;
+    var row = ev.target.closest('.amt-row'), arr = RFILES[row.dataset.rid];
+    addPicked(arr, ev.target.files);
+    ev.target.value = '';
+    drawThumbs(arr, $('.thumbs', row), updateTotal);
     updateTotal();
   });
   $('#aExp').addEventListener('click', function(ev){
@@ -321,8 +336,9 @@ function renderApply(){
       $('.amt-list', box).insertAdjacentHTML('beforeend', amtRowHtml());
       var all = $$('.amt', box); all[all.length - 1].focus();
     } else if (b.classList.contains('amt-del')) {
-      if ($$('.amt-row', box).length > 1) b.closest('.amt-row').remove();
-      else $('.amt', box).value = '';
+      var row = b.closest('.amt-row');
+      if ($$('.amt-row', box).length > 1) { delete RFILES[row.dataset.rid]; row.remove(); }
+      else { $('.amt', row).value = ''; RFILES[row.dataset.rid].length = 0; $('.thumbs', row).innerHTML = ''; }
     }
     updateTotal();
   });
@@ -340,34 +356,70 @@ function updateQuota(){
     else html += '<div class="box ok">' + (q.amount != null ? '<div class="big">補助額度 ' + money(q.amount) + ' 元</div>' : '<div>選好申請身分後會顯示補助金額</div>') +
       '出遊時年資滿 <b>' + q.years + ' 年</b>，這個額度適用 ' + roc(q.from) + '～' + roc(q.to) + '，最多可分 <b>' + q.times + ' 次</b>請款（金額合計不超過額度）。</div>';
   }
+  html += '<div id="aUse"></div>';
   if (from && to && to < from) html += '<div class="box bad">旅遊結束日早於開始日，請確認日期。</div>';
   if (to && CFG.today > addDays(to, 20)) html += '<div class="box warn">今天已超過旅遊結束日 20 天（期限 ' + roc(addDays(to, 20)) + '）。依辦法逾期不予受理，仍可送出，由人資判斷。</div>';
   else if (to) html += '<div class="box info">請在 ' + roc(addDays(to, 20)) + ' 前送出（旅遊結束 20 天內）。</div>';
   box.innerHTML = html;
+  checkUsage();
 }
 
-// 每個費用項目可以填多筆金額（一張單據一筆），自動加總
+// 向系統查這個人本期已申請幾次、用了多少（次數、額度控管）
+var QSEQ = 0;
+function checkUsage(){
+  var p = { name: $('#aName').value.trim(), start: $('#aStart').value, from: $('#aFrom').value, ident: identVal() };
+  QCHK = null; showCap();
+  var q = calcQuota(p.start, p.from, p.ident);
+  if (!p.name || !q || !q.eligible || !p.ident) return;
+  var seq = ++QSEQ, box = $('#aUse');
+  box.innerHTML = '<div class="box info">查詢本期申請紀錄中…</div>';
+  call('checkQuota', p).then(function(r){
+    if (seq !== QSEQ || !r || !r.eligible) { if (seq === QSEQ) box.innerHTML = ''; return; }
+    QCHK = r;
+    var head = '本期（' + roc(r.from) + '～' + roc(r.to) + '）你已申請 <b>' + r.count + '</b> 次（上限 ' + r.times + ' 次），已用 <b>' + money(r.used) + '</b> 元。';
+    if (r.timesLeft <= 0) box.innerHTML = '<div class="box bad">' + head + '<br><b>已達請款次數上限，本期不能再申請。</b></div>';
+    else if (r.remain <= 0) box.innerHTML = '<div class="box bad">' + head + '<br><b>本期補助額度已用完，不能再申請。</b></div>';
+    else box.innerHTML = '<div class="box ok">' + head + '<br>這次最多可申請 <b>' + money(r.remain) + ' 元</b>，還可以申請 ' + r.timesLeft + ' 次。</div>';
+    showCap();
+  }).catch(function(e){ if (seq === QSEQ) box.innerHTML = '<div class="box warn">查不到本期申請紀錄：' + esc(errMsg(e)) + '（送出時系統會再檢查）</div>'; });
+}
+
+// 每個費用項目可以填多筆金額（一張單據一筆），每筆旁邊附那張單據，自動加總
 function amtRowHtml(){
-  return '<div class="amt-row"><input type="number" min="0" inputmode="numeric" class="amt" aria-label="金額">' +
-    '<button type="button" class="amt-del" aria-label="刪除這筆" title="刪除這筆">✕</button></div>';
+  var rid = 'r' + (++RID);
+  RFILES[rid] = [];
+  return '<div class="amt-row" data-rid="' + rid + '"><input type="number" min="0" inputmode="numeric" class="amt" aria-label="金額" placeholder="金額">' +
+    '<label class="pick"><input type="file" multiple accept="image/*,application/pdf" hidden class="rf">📎 附單據</label>' +
+    '<button type="button" class="amt-del" aria-label="刪除這筆" title="刪除這筆">✕</button><div class="thumbs"></div></div>';
 }
 function readExpenses(){
   return CATS.map(function(c){
-    var row = $('.exp[data-key="' + c.key + '"]');
-    var cnt = $('.cnt', row), nt = $('.nt', row);
-    var amts = $$('.amt', row).map(function(i){ return Math.round(+i.value || 0); }).filter(function(n){ return n > 0; });
-    return { key: c.key, label: c.label, count: cnt ? (+cnt.value || 0) : 0,
+    var row = $('.exp[data-key="' + c.key + '"]'), nt = $('.nt', row);
+    var items = $$('.amt-row', row).map(function(r){
+      return { amount: Math.round(+$('.amt', r).value || 0), files: RFILES[r.dataset.rid] || [], el: r };
+    });
+    var amts = items.map(function(i){ return i.amount; }).filter(function(n){ return n > 0; });
+    return { key: c.key, label: c.label, count: amts.length, items: items,
              amount: amts.reduce(function(s, n){ return s + n; }, 0), amounts: amts, note: nt ? nt.value.trim() : '' };
   });
 }
+function expTotal(){ return readExpenses().reduce(function(s, e){ return s + e.amount; }, 0); }
 function updateTotal(){
   var exps = readExpenses();
   exps.forEach(function(e){
-    var row = $('.exp[data-key="' + e.key + '"]'), sum = $('.amt-sum', row), cnt = $('.cnt', row);
+    var sum = $('.amt-sum', $('.exp[data-key="' + e.key + '"]'));
     if (sum) sum.innerHTML = e.amounts.length > 1 ? '小計 <b>' + money(e.amount) + '</b> 元（' + e.amounts.length + ' 筆）' : '';
-    if (cnt && cnt.dataset.manual !== '1') cnt.value = e.amounts.length || '';
+    e.items.forEach(function(i){ if (i.amount > 0 && i.files.length) i.el.classList.remove('miss'); });
   });
   $('#aTotal').textContent = money(exps.reduce(function(s, e){ return s + e.amount; }, 0));
+  showCap();
+}
+// 費用合計超過這次可申請的上限時提醒
+function showCap(){
+  var box = $('#aCap'); if (!box) return;
+  var total = expTotal();
+  box.innerHTML = (QCHK && QCHK.eligible && QCHK.remain > 0 && total > QCHK.remain)
+    ? '<div class="box warn">費用合計超過你這次最多可申請的 <b>' + money(QCHK.remain) + ' 元</b>，超過的部分不補助，本次申請金額會以 ' + money(QCHK.remain) + ' 元計算。</div>' : '';
 }
 
 async function submitApply(){
@@ -386,14 +438,21 @@ async function submitApply(){
   if (FILES.photo.length < 4) errs.push('旅遊照片至少要 4 張（目前 ' + FILES.photo.length + ' 張）');
   var exps = readExpenses(), total = 0;
   exps.forEach(function(e){
-    var c = CATS.filter(function(x){ return x.key === e.key; })[0], n = FILES[e.key].length;
+    var c = CATS.filter(function(x){ return x.key === e.key; })[0];
     total += e.amount;
-    if (e.amount > 0 && !n) errs.push('「' + e.label + '」有填金額，請上傳單據');
-    if (c.amount && n && e.amount <= 0) errs.push('「' + e.label + '」有上傳單據，請填金額');
+    e.items.forEach(function(i, k){
+      var tag = '「' + e.label + '」' + (e.items.length > 1 ? '第 ' + (k + 1) + ' 筆' : '');
+      var bad = false;
+      if (i.amount > 0 && !i.files.length) { errs.push(tag + '金額 ' + money(i.amount) + ' 元，請在旁邊按「📎 附單據」上傳單據'); bad = true; }
+      if (i.files.length && i.amount <= 0) { errs.push(tag + '有附單據，請填金額'); bad = true; }
+      i.el.classList.toggle('miss', bad);
+    });
     if (c.note && e.amount > 0 && !e.note) errs.push('「其他」請寫明是什麼費用');
   });
-  if (total <= 0) errs.push('請至少填一項費用金額並上傳單據');
-  if (!$('#c1').checked) errs.push('請勾選「確認送出」的確認事項');
+  if (total <= 0) errs.push('請至少填一項費用金額並附上單據');
+  if (QCHK && QCHK.eligible && QCHK.timesLeft <= 0) errs.push('本期已達請款次數上限（' + QCHK.times + ' 次），不能再申請');
+  else if (QCHK && QCHK.eligible && QCHK.remain <= 0) errs.push('本期補助額度已用完，不能再申請');
+  if (!$('#c1').checked || !$('#c2').checked) errs.push('請勾選「確認送出」的兩個確認事項');
   if (errs.length) {
     $('#aErr').innerHTML = '<div class="errors">還有這些要補：<ul>' + errs.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
     return;
@@ -401,17 +460,25 @@ async function submitApply(){
   $('#aErr').innerHTML = '';
   var jobs = [];
   FILES.photo.forEach(function(x){ jobs.push({ cat: 'photo', label: '旅遊照片', file: x.file }); });
-  CATS.forEach(function(c){ FILES[c.key].forEach(function(x){ jobs.push({ cat: c.key, label: c.label, file: x.file }); }); });
+  exps.forEach(function(e){
+    if (FILES[e.key]) FILES[e.key].forEach(function(x){ jobs.push({ cat: e.key, label: e.label, file: x.file }); });
+    e.items.forEach(function(i){
+      if (i.amount > 0) i.files.forEach(function(x){ jobs.push({ cat: e.key, label: e.label + '_' + i.amount + '元', amt: i.amount, file: x.file }); });
+    });
+  });
   var btn = $('#aSubmit'); btn.disabled = true;
   var prog = function(text, ratio){ $('#aProg').innerHTML = '<div class="progress">' + esc(text) + '<div class="bar"><i style="width:' + Math.round(ratio * 100) + '%"></i></div></div>'; };
   try {
     p.files = await uploadAll(jobs, prog);
     prog('送出申請中…', 1);
-    p.expenses = exps.filter(function(e){ return e.amount > 0 || e.count > 0 || FILES[e.key].length; });
+    p.expenses = exps.filter(function(e){ return e.amount > 0 || (FILES[e.key] && FILES[e.key].length); })
+      .map(function(e){ return { key: e.key, label: e.label, count: e.count, amount: e.amount, amounts: e.amounts, note: e.note }; });
     var r = await call('submitApplication', p);
     $('#v-apply').innerHTML = '<div class="card center"><h2 style="border:none;padding:0">送出成功</h2>' +
       '<p>你的申請編號</p><div style="font-size:30px;font-weight:700;color:var(--accent);letter-spacing:1px">' + esc(r.id) + '</div>' +
       '<p class="note">請記下這個編號，可以在「查詢進度／補件」用編號和姓名查看簽核進度。<br>目前狀態：' + badge(r.status) + '</p>' +
+      (r.amount != null ? '<p>本次申請金額 <b>' + money(r.amount) + ' 元</b>' + (r.total > r.amount ? '（費用合計 ' + money(r.total) + ' 元，超過本期剩餘額度的部分不補助）' : '') + '</p>' : '') +
+      (r.receiptDue ? '<div class="box warn" style="text-align:left"><b>請在 ' + roc(r.receiptDue) + ' 前，把費用收據正本送回人資部。</b></div>' : '') +
       '<p>接著請通知店長、區經理上線簽核。</p><button type="button" class="primary" id="again">再填一張</button></div>';
     $('#again').onclick = renderApply;
     window.scrollTo(0, 0);
@@ -526,7 +593,7 @@ function renderList(){
   var rows = R.tab === 'todo' ? todo : R.list.filter(function(x){
     return (!R.filter || x.status === R.filter) && (!R.q || (x.id + x.name + x.store).indexOf(R.q) >= 0);
   });
-  var statuses = ['待店長簽核','待區經理簽核','待人資審核','待財務審核','待總經理簽核','退回補件','已核准','不予受理'];
+  var statuses = ['待主管簽核','待區經理簽核','待人資審核','待財務審核','待總經理簽核','退回補件','已核准','不予受理'];
   $('#v-review').innerHTML =
     '<div class="toolbar"><div style="margin-right:auto"><b>' + esc(R.me.name) + '</b>　<span class="note">' + esc(roleText(R.me)) + '</span></div>' +
     '<button type="button" id="rRefresh">重新整理</button><button type="button" id="rOut">登出</button></div>' +
@@ -560,8 +627,7 @@ async function openDetail(id){
 
 function renderDetail(d){
   var r = d.rec, id = r['申請編號'];
-  var priorSum = d.prior.reduce(function(s, p){ return s + (Number(p.paid !== '' ? p.paid : p.total) || 0); }, 0);
-  var remain = Math.max(0, (Number(r['補助額度']) || 0) - priorSum);
+  var remain = d.usage ? d.usage.remain : Math.max(0, Number(r['補助額度']) || 0);
   var kv = function(k, v){ return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; };
   var groups = [{ cat: 'photo', label: '旅遊照片' }].concat(CATS.map(function(c){ return { cat: c.key, label: c.label }; }), [{ cat: 'supp', label: '補件' }]);
   var html =
@@ -571,19 +637,22 @@ function renderDetail(d){
     '<table class="kv">' +
       kv('店別／姓名', esc(r['店別']) + '　' + esc(r['姓名'])) +
       kv('送出時間', esc(roc(r['送出時間']))) +
-      kv('年資起算日', esc(roc(r['年資起算日'])) + '（出遊時滿 ' + esc(r['年資']) + ' 年）') +
+      kv('年資起算日', esc(roc(r['年資起算日'])) + '（出遊時滿 ' + esc(r['年資']) + ' 年）' +
+        (d.rosterStart && d.rosterStart !== r['年資起算日'] ? '<br><span class="badge rej">與請款名冊不同：名冊為 ' + esc(roc(d.rosterStart)) + '</span>' : '')) +
       kv('旅遊地點', esc(r['旅遊地點'])) +
       kv('旅遊期間', roc(r['旅遊開始']) + '～' + roc(r['旅遊結束'])) +
       kv('申請身分', esc(IDENT_LABEL[r['申請身分']] || r['申請身分'])) +
       kv('補助額度', '<b>' + money(r['補助額度']) + ' 元</b>，本期 ' + esc(d.period.split(' ～ ').map(roc).join('～')) + '，請款次數上限 ' + esc(r['請款次數上限']) + ' 次') +
-      kv('本期其他申請', d.prior.length ? d.prior.map(function(p){ return esc(p.id) + ' ' + badge(p.status) + ' ' + money(p.paid !== '' ? p.paid : p.total) + ' 元'; }).join('<br>') +
-         '<br>剩餘額度約 <b>' + money(remain) + ' 元</b>' + (d.prior.length >= Number(r['請款次數上限']) ? '　<span class="badge rej">已達請款次數上限</span>' : '') : '無') +
+      kv('本期其他申請', (d.prior.length ? d.prior.map(function(p){ return esc(p.id) + ' ' + badge(p.status) + ' ' + money(p.used) + ' 元'; }).join('<br>') + '<br>' : '無<br>') +
+         '不含這筆：已用 ' + money(d.usage ? d.usage.used : 0) + ' 元，剩餘額度 <b>' + money(remain) + ' 元</b>' +
+         (d.prior.length >= Number(r['請款次數上限']) ? '　<span class="badge rej">不含這筆已達次數上限</span>' : '')) +
+      (r['申請金額'] !== '' && r['申請金額'] != null ? kv('本次申請金額', '<b>' + money(r['申請金額']) + ' 元</b>' + (Number(r['費用合計']) > Number(r['申請金額']) ? '（費用合計超過剩餘額度，以剩餘額度計）' : '')) : '') +
       (r['Email'] ? kv('Email', esc(r['Email'])) : '') +
     '</table>' +
-    '<h4>費用明細</h4><table class="grid"><thead><tr><th>項目</th><th>張數</th><th>金額</th><th>說明</th></tr></thead><tbody>' +
-      d.expenses.map(function(e){ return '<tr><td>' + esc(e.label) + '</td><td class="n">' + (e.count || '') + '</td><td class="n">' + (e.amount ? money(e.amount) : '') +
+    '<h4>費用明細</h4><table class="grid"><thead><tr><th>項目</th><th>金額</th><th>說明</th></tr></thead><tbody>' +
+      d.expenses.map(function(e){ return '<tr><td>' + esc(e.label) + '</td><td class="n">' + (e.amount ? money(e.amount) : '') +
         (e.amounts && e.amounts.length > 1 ? '<br><span class="sig-meta">' + e.amounts.map(money).join(' + ') + '</span>' : '') + '</td><td>' + esc(e.note) + '</td></tr>'; }).join('') +
-      '<tr><th>合計</th><td></td><td class="n"><b>' + money(r['費用合計']) + '</b></td><td></td></tr></tbody></table>' +
+      '<tr><th>合計</th><td class="n"><b>' + money(r['費用合計']) + '</b></td><td></td></tr></tbody></table>' +
     '<h4>附件 <span class="note">（點照片可放大）</span></h4>' +
     groups.map(function(g){
       var fs = d.files.filter(function(f){ return f.cat === g.cat; });
