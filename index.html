@@ -296,7 +296,7 @@ function renderApply(){
 
   '<div class="card"><h2>費用單據</h2>' +
     '<p class="note">可申請項目：外地（台南之外）的住宿、交通、餐食、門票。收據抬頭與統編都不要填；三聯式發票請打個人所屬分店統編；手開發票須有統編及抬頭。<b>電子發票請附消費明細，否則不予認列。</b></p>' +
-    '<p class="note">每一張單據填一筆金額，並在金額旁按「📎 附單據」拍照或上傳那張單據。</p>' +
+    '<p class="note"><b>以下項目都是選填</b>：有哪一項費用就填哪一項，沒有的項目留空白即可。每一張單據填一筆金額，並在金額旁按「📎 附單據」拍照或上傳那張單據。</p>' +
     '<div class="box warn"><b>提醒：費用收據正本請在送出申請後一週內（' + (CFG.receiptDays || 7) + ' 天內）送回人資部。</b></div>' +
     '<div id="aExp">' + CATS.map(function(c){
       return '<div class="exp" data-key="' + c.key + '"><div class="exp-h"><b>' + c.label + '</b>' + (c.hint ? '<span class="note">' + c.hint + '</span>' : '') + '</div>' +
