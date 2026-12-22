@@ -288,7 +288,7 @@ function renderApply(){
     '<label class="f">旅遊地點<input type="text" id="aPlace" placeholder="例：花蓮"></label>' +
     '<label class="f">旅遊開始日<input type="date" id="aFrom"></label>' +
     '<label class="f">旅遊結束日<input type="date" id="aTo"></label>' +
-  '</div>' +
+  '</div><div id="aRoster"></div>' +
   '<div style="margin-top:14px"><span class="note">申請身分</span><div class="radios">' +
     Object.keys(IDENT_LABEL).map(function(k){ return '<label><input type="radio" name="aIdent" value="' + k + '">' + IDENT_LABEL[k] + '</label>'; }).join('') +
   '</div></div>' +
@@ -321,7 +321,7 @@ function renderApply(){
   uploader('photo', $('#upPhoto'), 'image/*');
   CATS.forEach(function(c){ if (!c.amount) uploader(c.key, $('.exp[data-key="' + c.key + '"] .up'), 'image/*,application/pdf'); });
   ['aStart','aFrom','aTo'].forEach(function(id){ $('#' + id).addEventListener('input', updateQuota); });
-  $('#aName').addEventListener('change', updateQuota);
+  $('#aName').addEventListener('change', lookupStaff);
   $$('input[name=aIdent]').forEach(function(r){ r.addEventListener('change', updateQuota); });
   $('#aExp').addEventListener('input', updateTotal);
   // 金額旁的「附單據」：檔案記在那一筆金額底下
@@ -350,6 +350,34 @@ function renderApply(){
 }
 
 function identVal(){ var r = $('input[name=aIdent]:checked'); return r ? r.value : ''; }
+
+// 填好姓名後查員工名冊：名冊上有這個人就帶入年資起算日（不能改）和店別
+var ROSTER = null, RSEQ = 0;
+function lookupStaff(){
+  var name = $('#aName').value.trim(), box = $('#aRoster'), st = $('#aStart');
+  ROSTER = null; st.readOnly = false; box.innerHTML = '';
+  if (!name) { updateQuota(); return; }
+  var seq = ++RSEQ;
+  call('staffLookup', name).then(function(r){
+    if (seq !== RSEQ) return;
+    ROSTER = r;
+    if (r && r.enabled) {
+      if (r.found && !r.left) {
+        var got = [];
+        if (r.start) { st.value = r.start; st.readOnly = true; got.push('年資起算日 ' + roc(r.start)); }
+        if (r.store && !$('#aStore').value && CFG.stores.indexOf(r.store) >= 0) { $('#aStore').value = r.store; got.push('店別 ' + esc(r.store)); }
+        if (got.length) box.innerHTML = '<div class="box ok">已從員工名冊帶入' + got.join('、') + '。資料不對請洽人資部。</div>';
+      } else if (r.found) {
+        box.innerHTML = '<div class="box bad">員工名冊上「' + esc(name) + '」是離職狀態' + (r.strict ? '，不能申請' : '') + '。有疑問請洽人資部。</div>';
+      } else if (r.strict) {
+        box.innerHTML = '<div class="box bad">員工名冊上查不到「' + esc(name) + '」，不能送出。請確認姓名和人資登記的一樣（全名、沒有錯字），或洽人資部。</div>';
+      } else {
+        box.innerHTML = '<div class="box info">員工名冊上查不到「' + esc(name) + '」，請自己填年資起算日，人資審核時會再核對。</div>';
+      }
+    }
+    updateQuota();
+  }).catch(function(){ if (seq === RSEQ) updateQuota(); });
+}
 
 function updateQuota(){
   var box = $('#aQuota'), start = $('#aStart').value, from = $('#aFrom').value, to = $('#aTo').value, ident = identVal();
@@ -432,6 +460,8 @@ async function submitApply(){
   var errs = [];
   if (!p.store) errs.push('請選擇店別');
   if (!p.name) errs.push('請填寫姓名');
+  if (ROSTER && ROSTER.strict && !ROSTER.found) errs.push('員工名冊上查不到這個姓名，請確認姓名或洽人資部');
+  if (ROSTER && ROSTER.strict && ROSTER.found && ROSTER.left) errs.push('員工名冊上是離職狀態，不能申請');
   if (!p.start) errs.push('請填寫年資起算日');
   if (!p.place) errs.push('請填寫旅遊地點');
   if (!p.from || !p.to) errs.push('請填寫旅遊開始日和結束日');
@@ -609,7 +639,7 @@ function startEdit(r){
     if (e && e.note && $('.nt', row)) $('.nt', row).value = e.note;
   });
   $('#aSubmit').textContent = '儲存修改';
-  updateQuota(); updateTotal();
+  lookupStaff(); updateTotal();
   show('apply');
   window.scrollTo(0, 0);
 }
@@ -709,7 +739,9 @@ function renderDetail(d){
       kv('店別／姓名', esc(r['店別']) + '　' + esc(r['姓名'])) +
       kv('送出時間', esc(roc(r['送出時間']))) +
       kv('年資起算日', esc(roc(r['年資起算日'])) + '（出遊時滿 ' + esc(r['年資']) + ' 年）' +
-        (d.rosterStart && d.rosterStart !== r['年資起算日'] ? '<br><span class="badge rej">與請款名冊不同：名冊為 ' + esc(roc(d.rosterStart)) + '</span>' : '')) +
+        (d.rosterStart && d.rosterStart !== r['年資起算日'] ? '<br><span class="badge rej">與' + (d.inRoster ? '員工' : '請款') + '名冊不同：名冊為 ' + esc(roc(d.rosterStart)) + (d.inRoster ? '（額度以名冊計算）' : '') + '</span>' : '') +
+        (d.inRoster === false ? '<br><span class="badge rej">員工名冊上沒有這個人</span>' : '') +
+        (d.rosterLeft ? '<br><span class="badge rej">員工名冊上是離職狀態</span>' : '')) +
       kv('旅遊地點', esc(r['旅遊地點'])) +
       kv('旅遊期間', roc(r['旅遊開始']) + '～' + roc(r['旅遊結束'])) +
       kv('申請身分', esc(IDENT_LABEL[r['申請身分']] || r['申請身分'])) +
