@@ -159,7 +159,7 @@ function errMsg(e){ return String((e && e.message) || e).replace(/^(Exception|Er
 // 1. Google Apps Script 裡（用 google.script.run 呼叫後端）
 // 2. 獨立網址（例如 GitHub Pages），用 fetch 呼叫下面的 API_URL，不帶 Google 登入資訊，
 //    所以手機同時登入多個 Google 帳號也能正常開啟。
-var API_URL = 'https://script.google.com/macros/s/AKfycbypvwyQaV34FkJ823b6zO2ErHClNnHoe-f1HpvhfvkiAwiukIE38SRDE_clglKJiyixQw/exec';
+var API_URL = 'https://script.google.com/macros/s/AKfycbyQTUiNOyhIKVFY3Gd0j46RRTFl7OnwyaAvgTAlmDS7Vjxx0ygbTNXxAoIKChq-vgnQ/exec';
 var IN_GAS = !!(window.google && google.script && google.script.run);
 function call(fn){
   var args = Array.prototype.slice.call(arguments, 1);
