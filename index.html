@@ -775,7 +775,7 @@ function renderDetail(d){
       if (pad.isEmpty()) { $('#dErr').innerHTML = '<div class="errors">請先在簽名區簽名</div>'; return; }
       var amt = $('#dAmt') ? $('#dAmt').value : '';
       if ($('#dAmt') && amt === '') { $('#dErr').innerHTML = '<div class="errors">請填寫核發金額</div>'; return; }
-      act(this, function(){ return call('sign', R.token, id, { signature: pad.toDataURL(), amount: amt }); });
+      act(this, function(){ return call('sign', R.token, id, { signature: pad.toDataURL(), amount: amt, stage: d.stage }); });
     };
     var reject = function(final){
       var reason = $('#dReason').value.trim();
