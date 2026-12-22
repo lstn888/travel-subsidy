@@ -792,7 +792,17 @@ function renderDetail(d){
   $('#v-review').innerHTML = html;
 
   $('#dBack').onclick = function(){ loadList(); };
-  $('#dPrint').onclick = function(){ window.print(); };
+  // 列印／另存 PDF 時的檔名：姓名_旅遊開始日(民國)_旅遊補助，例如「莊蘭珍_1151210_旅遊補助」
+  $('#dPrint').onclick = function(){
+    var fname = String(r['姓名'] || '').replace(/\s+/g, '') + '_' +
+      roc(String(r['旅遊開始'] || '').slice(0, 10)).replace(/\D/g, '') + '_旅遊補助';
+    var old = document.title, restored = false;
+    var restore = function(){ if (!restored) { restored = true; document.title = old; } };
+    document.title = fname;
+    window.addEventListener('afterprint', restore, { once: true });
+    window.print();
+    setTimeout(restore, 60000);
+  };
   loadFiles(id);
   if (d.canAct) {
     var pad = makePad($('#pad'));
